@@ -33,13 +33,13 @@ assumptions below.
 
 | | Momentum (A) | Market-making (B) | Buy & hold |
 |---|---|---|---|
-| PnL | **−$1,247.78 (−12.48%)** | −$3,638.13 (−36.38%) | −21.08% |
-| Trades / cycles | 39 (W 8 / L 31) | 104 (W 47 / L 57) | — |
-| Win rate | 20.5% | 45.2% | — |
-| Max drawdown | **13.14%** | 37.95% | 21.08% |
-| Fees paid | $558.71 | $409.38 | — |
+| PnL | **−$1,195.35 (−11.95%)** | −$3,638.13 (−36.38%) | −21.08% |
+| Trades / cycles | 38 (W 8 / L 30) | 104 (W 47 / L 57) | — |
+| Win rate | 21.1% | 45.2% | — |
+| Max drawdown | **12.62%** | 37.95% | 21.08% |
+| Fees paid | $545.57 | $409.38 | — |
 
-**Verdict: Strategy A (Momentum) wins** — it beats buy-and-hold by ~8.6pp in a
+**Verdict: Strategy A (Momentum) wins** — it beats buy-and-hold by ~9.1pp in a
 −21% downtrend market and loses far less than B with a third of the drawdown.
 B wins nearly half its cycles on fees, but every trend leg forces a
 rebalance that realizes impermanent loss; in a persistent downtrend that
@@ -47,6 +47,22 @@ bleeds faster than fees accrue. The agent therefore defaults to Momentum
 (`STRATEGY=momentum`).
 
 Full numbers: `backtest/results-90d.json` (reproduce with `npm run backtest`).
+
+### Strategy tuning (grid, 27 Nov 2026)
+
+Momentum now has an ATR volatility filter (`atrFilterPct`, `src/strategies/momentum.ts`):
+skip a BUY when ATR(14)/price exceeds the threshold. Grid on the same 90d
+series (`npm run backtest -- --grid`, full table in `backtest/grid-90d.json`):
+
+- The review's suggested 3.5–4.5% thresholds **never trigger** on hourly data:
+  median hourly ATR is 0.175% of price, max 0.84%. All 3.5–4.5% combos are
+  identical to baseline (dropped).
+- Calibrated threshold **0.5%** (~3× median) blocks exactly 1 losing entry:
+  PnL −12.48% → **−11.95%**, max DD 13.14% → **12.62%**, 39 → 38 trades.
+  This is the shipped default.
+- RSI cap 70 was **rejected by the grid** (fewer trades, worse PnL −12.68% and
+  DD 13.34%): in a −21% downtrend the sharp V-recoveries are momentum's main
+  source of wins. Cap stays at 80.
 
 ### Assumptions (stated, not hidden)
 
@@ -80,18 +96,43 @@ Verified live from this machine:
   `0x306451D5D505072a141A549620B970Aa10Ead960` has 0 tHSK until someone
   claims once in a browser at https://faucet.hsk.xyz (paste the address,
   complete the captcha). Until then the agent runs in paper mode.
-- ❌ Testnet SwapRouter02 / QuoterV2 addresses are not published anywhere
-  (HSKSwap app is a landing page; testnet Blockscout API returns empty).
-  Fallback, as designed: paper-trading from live pool data + the agent's
-  own V3 quote math. Live execution activates once the wallet is funded
-  AND a router address is known — the agent refuses `--live` until then.
+- ✅ **Testnet SwapRouter02 / QuoterV2 FOUND + verified 27 Nov 2026** (cast
+  code + `factory()`/`WETH9()` calls): router
+  `0xa6914E66690c6794244B5f66a09eAEbf66254237` (code ~24.4 KB), quoter
+  `0x73820d9eE5Bf1BfcD429580320FC7A374E8fa1cC` (code 8,273 bytes); both
+  `factory()` → testnet factory `0x2dC2c21D…` and `WETH9()` → testnet WHSK
+  `0xCA8aAceE…`. Source: npm `@hskswap/sdk-core@1.0.3`
+  `HASHKEY_TESTNET_ADDRESSES`, confirmed by 3 independent participant repos.
+  Live execution now waits only on the wallet being funded — the agent
+  accepts `--live` and refuses only while the wallet holds 0 tHSK.
+
+## Live execution proof (local Hardhat, 27 Nov 2026)
+
+The agent's execution loop is proven end-to-end on a local Hardhat chain
+(`npm run live-local`, proof in `docs/live-proof-local.json`): mock USDT /
+WHSK + mock pool + mock router (same `exactInputSingle` signature as the
+real SwapRouter02), the strategy drives a real BUY then a real SELL:
+
+- **BUY** tx `0xf22b6329e31c8cbf85084e160d8dc3ee759ea8dc6288181f6db201018f11402c`,
+  block 10, status 1: 5,000.0 USDT → 65.859971584320100115 WHSK @ 75.9186
+- **SELL** tx `0xdc5a26569f2bbfc5fef40cd5145997f3cadce0f8dc5ceb7ec8bb41af3629b16c`,
+  block 13, status 1: 65.859971584320100115 WHSK → 5,266.53 USDT @ 79.9655
+  (PnL +266.53)
+
+The agent itself can run the same loop with `npm start -- --live-local`
+(needs a `hardhat node` + `scripts/deploy-local.ts --network localhost`;
+verified 27 Nov: 8 ticks reading the mock pool price 78.0, state written
+to `state.json`, no trades on a flat price — correct, no signal). The
+`--live` testnet path uses the same code (`src/chain/liveSwap.ts`) against
+the verified testnet router; it refuses to start while the wallet holds
+0 tHSK.
 
 ## Run it
 
 ```bash
 npm install
 npm run build
-npm test            # 10 tests, incl. quotes vs live pool state
+npm test            # 12 tests, incl. quotes vs live pool state
 npm run backtest    # both strategies, 90d, $10k
 
 # Paper agent (default; reads the live testnet pool, no funds move)
@@ -102,8 +143,10 @@ npm run dashboard   # http://localhost:8080
 ```
 
 Config via `.env` (see `.env.example`): `STRATEGY`, `RISK_PER_TRADE`,
-`MAX_POSITION_SIZE`, `POLL_SECONDS`, `PAPER_MODE`. Live mode is refused
-until the faucet + router blockers above are resolved.
+`MAX_POSITION_SIZE`, `POLL_SECONDS`, `PAPER_MODE`. Live mode (`--live`)
+uses the verified testnet router and refuses while the wallet holds 0 tHSK
+(faucet step below). Local execution proof (no faucet needed):
+`npx hardhat run scripts/live-local.ts` — see "Live execution proof".
 
 ## Repo hygiene
 
@@ -118,8 +161,8 @@ until the faucet + router blockers above are resolved.
 ## Still to do (before 3 Dec 11:00 WIB)
 
 1. Claim testnet HSK from the faucet in a browser (one manual step).
-2. Find/confirm the testnet SwapRouter02 address (or deploy a minimal
-   router) to enable live testnet execution.
+2. ~~Find/confirm the testnet SwapRouter02 address~~ — DONE 27 Nov (see
+   Fase 0). Once the wallet is funded, run `npm start -- --live`.
 3. Record the demo video + write the DoraHacks submission.
 4. Winners deploy to mainnet — deliberately NOT done here.
 

@@ -1,0 +1,40 @@
+{
+  "network": "hardhat (in-process)",
+  "chainId": 31337,
+  "router": "0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9",
+  "pool": "0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0",
+  "usdt": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+  "whsk": "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512",
+  "agent": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+  "strategy": "momentum",
+  "generatedAt": "2026-11-27T12:22:13.685Z",
+  "buy": {
+    "index": 60,
+    "price": 75.91864752243188,
+    "reason": "EMA cross up, RSI 71.5, ATR 0.1338",
+    "txHash": "0xf22b6329e31c8cbf85084e160d8dc3ee759ea8dc6288181f6db201018f11402c",
+    "blockNumber": 10,
+    "receiptStatus": 1,
+    "amountInUsdt": "5000.0",
+    "amountOutWhsk": "65.859971584320100115",
+    "usdtBalanceBefore": "10000.0",
+    "usdtBalanceAfter": "5000.0",
+    "whskBalanceBefore": "0.0",
+    "whskBalanceAfter": "65.859971584320100115"
+  },
+  "sell": {
+    "index": 91,
+    "price": 79.96550856842099,
+    "reason": "stop-loss hit @ 80.1064 (peak 80.4475)",
+    "txHash": "0xdc5a26569f2bbfc5fef40cd5145997f3cadce0f8dc5ceb7ec8bb41af3629b16c",
+    "blockNumber": 13,
+    "receiptStatus": 1,
+    "amountInWhsk": "65.859971584320100115",
+    "amountOutUsdt": "5266.526150465693224626",
+    "usdtBalanceBefore": "5000.0",
+    "usdtBalanceAfter": "10266.526150465693224626",
+    "whskBalanceBefore": "65.859971584320100115",
+    "whskBalanceAfter": "0.0",
+    "pnlUsdt": 266.5261504656928
+  }
+}

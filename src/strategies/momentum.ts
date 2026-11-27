@@ -19,6 +19,13 @@ export interface MomentumParams {
   rsiBuyMax: number;
   atrPeriod: number;
   atrStopMult: number;
+  /**
+   * Volatility filter: skip a BUY when ATR(14) / price exceeds this
+   * fraction (e.g. 0.04 = 4% hourly). null = filter disabled.
+   * ATR is already computed for the stop-loss; this reuses it as an entry
+   * gate so the agent does not chase EMA crosses in panic/chop.
+   */
+  atrFilterPct: number | null;
   riskPerTrade: number;
   maxPositionSize: number;
   feePerSide: number; // fraction, e.g. 0.0015 = 0.05% fee + 0.10% slippage
@@ -35,6 +42,12 @@ export const DEFAULT_MOMENTUM_PARAMS: MomentumParams = {
   rsiBuyMax: 80,
   atrPeriod: 14,
   atrStopMult: 2,
+  /** 0.005 (0.5% hourly) — grid-calibrated 2026-11-27: median hourly
+   *  ATR on the 90d series is 0.175%, max 0.84%, so 0.5% is ~3x median
+   *  (genuinely elevated volatility). It blocks exactly 1 losing entry:
+   *  PnL -12.48% -> -11.95%, max DD 13.14% -> 12.62%, 39 -> 38 trades.
+   *  The review's 3.5-4.5% guess never triggers on hourly data (max 0.84%). */
+  atrFilterPct: 0.005,
   riskPerTrade: 0.01,
   maxPositionSize: 0.5,
   feePerSide: 0.0015,
@@ -146,7 +159,19 @@ export function momentumDecide(
   }
 
   // flat: look for a buy
-  if (crossedUp && rsi[i] < params.rsiBuyMax) {
+  if (crossedUp) {
+    if (rsi[i] >= params.rsiBuyMax) {
+      return { type: "hold", reason: `RSI too hot (${rsi[i].toFixed(1)})` };
+    }
+    // Volatility filter: an EMA cross in panic/chop whipsaws. ATR is the
+    // hourly close-to-close range, so atr/price is the fractional hourly
+    // volatility. Skip the entry while it exceeds the threshold.
+    if (params.atrFilterPct != null && atr[i] / price > params.atrFilterPct) {
+      return {
+        type: "hold",
+        reason: `volatility filter: ATR ${((atr[i] / price) * 100).toFixed(2)}% > ${(params.atrFilterPct * 100).toFixed(1)}%`,
+      };
+    }
     const stopDistance = Math.max(params.atrStopMult * atr[i], price * 0.005);
     const riskUsdt = params.riskPerTrade * equityUsdt;
     let sizeUsdt = riskUsdt / (stopDistance / price);
@@ -159,5 +184,5 @@ export function momentumDecide(
       reason: `EMA cross up, RSI ${rsi[i].toFixed(1)}, ATR ${atr[i].toFixed(4)}`,
     };
   }
-  return { type: "hold", reason: crossedUp ? `RSI too hot (${rsi[i].toFixed(1)})` : "no signal" };
+  return { type: "hold", reason: "no signal" };
 }

@@ -9,11 +9,13 @@
  *    tick -43586. NOTE: the testnet WHSK is a mock token priced at ~$78 by
  *    the pool deployer — it is NOT the real HSK market price (~$0.08).
  *
- * Testnet SwapRouter02 / QuoterV2 addresses were NOT found (HSKSwap app is a
- * landing page; testnet Blockscout API returns empty). The agent therefore
- * quotes swaps with its own V3 math (src/chain/v3math.ts) from live pool
- * state, and paper-trades. Live execution activates once the agent wallet
- * is funded from the faucet — see README "Faucet".
+ * Testnet SwapRouter02 / QuoterV2: FOUND + verified live 2026-11-27
+ * (cast code + factory()/WETH9() calls): router 0xa6914E66… (code ~24.4 KB),
+ * quoter 0x73820d9e… (code 8,273 bytes); both factory() -> testnet factory
+ * 0x2dC2c21D… and WETH9() -> testnet WHSK 0xCA8aAceE…. Source:
+ * npm @hskswap/sdk-core@1.0.3 HASHKEY_TESTNET_ADDRESSES, confirmed by 3
+ * independent participant repos. Live execution therefore only waits on
+ * the agent wallet being funded (faucet is reCAPTCHA-gated) — see README.
  */
 
 export interface NetworkConfig {
@@ -45,8 +47,10 @@ export const MAINNET_CONTRACTS = {
 /** HSKSwap — testnet, read live from the USDT/WHSK pool on 2026-11-27. */
 export const TESTNET_CONTRACTS = {
   factory: "0x2dC2c21D1049F786C535bF9d45F999dB5474f3A0",
-  // Router / Quoter / PositionManager: NOT published for testnet.
-  // The agent quotes from pool state instead (see v3math.ts).
+  /** Verified 2026-11-27 via cast: code ~24.4 KB, factory()/WETH9() match. */
+  swapRouter02: "0xa6914E66690c6794244B5f66a09eAEbf66254237",
+  /** Verified 2026-11-27 via cast: code 8,273 bytes, factory()/WETH9() match. */
+  quoterV2: "0x73820d9eE5Bf1BfcD429580320FC7A374E8fa1cC",
   poolUsdtWhsk005: "0xff2b7e501c870980bf5641b4a70d0f9fb0f6f6ab",
   usdt: "0x98B6173A8B7DFc52ce8bc88f1184a918A1CCaa4F",
   whsk: "0xCA8aAceEC5Db1e91B9Ed3a344bA026c4a2B3ebF6",
@@ -67,6 +71,15 @@ export const ERC20_ABI = [
   "function decimals() view returns (uint8)",
   "function balanceOf(address) view returns (uint256)",
   "function allowance(address owner, address spender) view returns (uint256)",
+  "function approve(address spender, uint256 amount) returns (bool)",
+  "function transfer(address to, uint256 amount) returns (bool)",
+] as const;
+
+/** Uniswap V3 SwapRouter02 — exactInputSingle (same shape on testnet). */
+export const SWAP_ROUTER_ABI = [
+  "function exactInputSingle((address tokenIn, address tokenOut, uint24 fee, address recipient, uint256 amountIn, uint256 amountOutMinimum, uint160 sqrtPriceLimitX96) params) payable returns (uint256 amountOut)",
+  "function factory() view returns (address)",
+  "function WETH9() view returns (address)",
 ] as const;
 
 export interface AgentSettings {
