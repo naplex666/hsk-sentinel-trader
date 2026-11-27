@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1280px; height: 720px; background: #0b0e14; color: #e6e8ec; font-family: system-ui, -apple-system, sans-serif; padding: 56px 90px 40px; overflow: hidden; }
+  .eyebrow { color: #3ecf6f; font-size: 18px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 16px; }
+  h2 { font-size: 46px; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 30px; }
+  .tx { background: #151a23; border: 1px solid #232a38; border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; display: flex; align-items: center; gap: 20px; }
+  .side { font-size: 22px; font-weight: 800; width: 74px; }
+  .buy { color: #3ecf6f; } .sell { color: #f0616d; }
+  .amt { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .hash { font-size: 16px; color: #8b93a3; font-family: ui-monospace, monospace; margin-left: auto; text-align: right; line-height: 1.5; }
+  .pnl { margin: 26px 0 8px; font-size: 24px; }
+  .pnl b { color: #3ecf6f; font-size: 30px; }
+  .logger { background: #101623; border: 1px solid #23406e; border-radius: 12px; padding: 20px 24px; margin-top: 22px; font-size: 20px; line-height: 1.55; color: #c9d0dc; }
+  .logger b { color: #fff; }
+  .foot { position: absolute; bottom: 30px; left: 90px; font-size: 17px; color: #6b7484; }
+</style></head>
+<body>
+  <div class="eyebrow">Execution proof — Hardhat local chain · chain 31337</div>
+  <h2>The execution loop is real</h2>
+  <div class="tx"><div class="side buy">BUY</div><div class="amt">5,000 USDT → 65.86 WHSK</div><div class="hash">tx 0xf22b…1402c<br>block 10 · confirmed</div></div>
+  <div class="tx"><div class="side sell">SELL</div><div class="amt">65.86 WHSK → 5,266.53 USDT</div><div class="hash">tx 0xdc5a…9b16c<br>block 13 · confirmed</div></div>
+  <div class="pnl">Proof-run PnL: <b>+$266.53 USDT</b></div>
+  <div class="logger"><b>TradeLogger</b> — every trade logged on-chain: owner-only writes, events for indexing, aggregates only. Deploy scripts ready for HSK testnet (133) and mainnet (177).</div>
+  <div class="foot">Full proof: docs/live-proof-local.json · contracts/TradeLogger.sol</div>
+</body>
+</html>

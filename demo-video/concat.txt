@@ -1,0 +1,5 @@
+file 'segments/seg1.mp4'
+file 'segments/seg2.mp4'
+file 'segments/seg3.mp4'
+file 'segments/seg4.mp4'
+file 'segments/seg5.mp4'
