@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HSK Sentinel Trader — Dashboard</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: #0b0e14; color: #e6e8ec; padding: 20px; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .sub { color: #8b93a3; font-size: 13px; margin-bottom: 18px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .card { background: #151a23; border: 1px solid #232a38; border-radius: 10px; padding: 14px; }
+  .card .label { color: #8b93a3; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .card .value { font-size: 24px; font-weight: 700; margin-top: 4px; }
+  .card .value small { font-size: 13px; color: #8b93a3; font-weight: 400; }
+  .pos { color: #3ecf6f; } .neg { color: #f0616d; }
+  .panel { background: #151a23; border: 1px solid #232a38; border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+  .panel h2 { font-size: 15px; margin-bottom: 10px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; }
+  .controls label { display: block; font-size: 12px; color: #8b93a3; margin-bottom: 4px; }
+  .controls input, .controls select { background: #0b0e14; color: #e6e8ec; border: 1px solid #2c3547; border-radius: 6px; padding: 7px 9px; font-size: 14px; }
+  button { background: #2f6fed; color: #fff; border: 0; border-radius: 6px; padding: 8px 16px; font-size: 14px; cursor: pointer; }
+  button.secondary { background: #232a38; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #232a38; }
+  th { color: #8b93a3; font-weight: 600; }
+  #curve { width: 100%; height: 180px; display: block; }
+  .note { font-size: 12px; color: #8b93a3; margin-top: 8px; }
+  .status { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 12px; background: #1d2b1f; color: #3ecf6f; }
+</style>
+</head>
+<body>
+<h1>HSK Sentinel Trader</h1>
+<p class="sub">AI agent trading on HSKSwap (HSK Chain testnet, chain 133) · Track 1: AI Agent Trading · <span class="status" id="mode">paper mode</span></p>
+
+<div class="grid">
+  <div class="card"><div class="label">HSK price</div><div class="value" id="price">—</div></div>
+  <div class="card"><div class="label">Equity</div><div class="value" id="equity">—</div></div>
+  <div class="card"><div class="label">PnL</div><div class="value" id="pnl">—</div></div>
+  <div class="card"><div class="label">Cash (USDT)</div><div class="value" id="cash">—</div></div>
+  <div class="card"><div class="label">HSK held</div><div class="value" id="hsk">—</div></div>
+  <div class="card"><div class="label">Strategy</div><div class="value" id="strategy">—</div></div>
+</div>
+
+<div class="panel">
+  <h2>Controls</h2>
+  <div class="controls">
+    <div><label>Asset</label><select id="asset" disabled><option>HSK / USDT (HSKSwap testnet)</option></select></div>
+    <div><label>Strategy</label><select id="strategySel"><option value="momentum">Momentum (trend + stop-loss)</option><option value="marketmaking">Market-making (concentrated LP)</option></select></div>
+    <div><label>Risk appetite</label><select id="riskSel"><option value="0.005">Conservative (0.5% / trade)</option><option value="0.01" selected>Balanced (1% / trade)</option><option value="0.02">Aggressive (2% / trade)</option></select></div>
+    <div><label>Max position size (% equity)</label><input id="maxPos" type="number" min="5" max="100" step="5" value="50" style="width:80px"> %</div>
+    <div><label>Check frequency (seconds)</label><input id="poll" type="number" min="10" max="3600" step="10" value="60" style="width:80px"></div>
+    <div><button id="applyBtn">Apply</button> <button id="pauseBtn" class="secondary">Pause</button></div>
+  </div>
+  <p class="note" id="controlMsg">Changes apply on the agent's next tick. Paper mode: no funds move.</p>
+</div>
+
+<div class="panel">
+  <h2>Equity curve</h2>
+  <svg id="curve" viewBox="0 0 600 180" preserveAspectRatio="none"></svg>
+  <p class="note">Live equity is tracked per tick in state.json; the full backtest curve ships in backtest/results.json.</p>
+</div>
+
+<div class="panel">
+  <h2>Open position</h2>
+  <div id="position">—</div>
+</div>
+
+<div class="panel">
+  <h2>Recent trades</h2>
+  <table><thead><tr><th>Time</th><th>Side</th><th>Price</th><th>Size (USDT)</th><th>Note</th></tr></thead><tbody id="trades"></tbody></table>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const equityHist = [];
+let paused = false;
+
+async function refresh() {
+  try {
+    const r = await fetch('/api/state');
+    const s = await r.json();
+    if (s.error) { $('price').textContent = s.error; return; }
+    $('mode').textContent = s.mode + ' mode · ' + s.priceSource;
+    $('price').textContent = '$' + s.priceUsdtPerHsk.toFixed(4);
+    $('equity').textContent = '$' + s.equityUsdt.toFixed(2);
+    $('cash').textContent = '$' + s.cashUsdt.toFixed(2);
+    $('hsk').textContent = s.hsk.toFixed(2);
+    $('strategy').textContent = s.strategy;
+    const pnl = s.equityUsdt - 10000;
+    const pnlEl = $('pnl');
+    pnlEl.textContent = (pnl >= 0 ? '+$' : '-$') + Math.abs(pnl).toFixed(2);
+    pnlEl.className = 'value ' + (pnl >= 0 ? 'pos' : 'neg');
+    $('strategySel').value = s.strategy;
+    if (s.controls) {
+      $('riskSel').value = String(s.controls.riskPerTrade);
+      $('maxPos').value = Math.round(s.controls.maxPositionSize * 100);
+      $('poll').value = s.controls.pollSeconds;
+      paused = !!s.controls.paused;
+      $('pauseBtn').textContent = paused ? 'Resume' : 'Pause';
+    }
+    $('position').innerHTML = s.position
+      ? `<table><tr><th>Entry</th><th>Size</th><th>HSK</th><th>Stop</th><th>Peak</th></tr><tr><td>$${s.position.entryPrice.toFixed(4)}</td><td>$${s.position.sizeUsdt.toFixed(2)}</td><td>${s.position.amountHsk.toFixed(2)}</td><td>$${s.position.stopPrice.toFixed(4)}</td><td>$${s.position.peakPrice.toFixed(4)}</td></tr></table>`
+      : 'Flat — no open position.';
+    $('trades').innerHTML = (s.trades || []).slice().reverse().map(t =>
+      `<tr><td>${t.time.slice(0, 19).replace('T', ' ')}</td><td>${t.side}</td><td>$${t.price.toFixed(4)}</td><td>$${t.sizeUsdt.toFixed(2)}</td><td>${t.reason}</td></tr>`).join('') || '<tr><td colspan="5">No trades yet.</td></tr>';
+    equityHist.push(s.equityUsdt);
+    if (equityHist.length > 120) equityHist.shift();
+    drawCurve();
+  } catch (e) { /* server down — retry next tick */ }
+}
+
+function drawCurve() {
+  const svg = $('curve');
+  if (equityHist.length < 2) { svg.innerHTML = ''; return; }
+  const min = Math.min(...equityHist), max = Math.max(...equityHist);
+  const span = (max - min) || 1;
+  const pts = equityHist.map((v, i) => `${(i / (equityHist.length - 1)) * 600},${170 - ((v - min) / span) * 160}`).join(' ');
+  svg.innerHTML = `<polyline points="${pts}" fill="none" stroke="#2f6fed" stroke-width="2"/>`;
+}
+
+async function postControl(body) {
+  const r = await fetch('/api/control', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json();
+  $('controlMsg').textContent = j.ok ? 'Controls saved — applied on next agent tick.' : ('Error: ' + j.error);
+}
+
+$('applyBtn').onclick = () => postControl({
+  strategy: $('strategySel').value,
+  riskPerTrade: parseFloat($('riskSel').value),
+  maxPositionSize: parseFloat($('maxPos').value) / 100,
+  pollSeconds: parseInt($('poll').value, 10),
+});
+$('pauseBtn').onclick = () => { paused = !paused; postControl({ paused }); };
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

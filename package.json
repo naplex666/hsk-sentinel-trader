@@ -1,0 +1,23 @@
+{
+  "name": "hsk-sentinel-trader",
+  "version": "0.1.0",
+  "description": "HSK Sentinel Trader \u2014 AI agent for automated trading on HSKSwap (HSK Chain). Track 1: AI Agent Trading, HSK Chain Horizon Hackathon Seoul.",
+  "private": false,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/src/agent.js",
+    "dashboard": "node dist/src/server.js",
+    "backtest": "node dist/src/backtest/run.js",
+    "fetch-prices": "node dist/scripts/fetch-prices.js",
+    "test": "node --test dist/test/*.test.js"
+  },
+  "dependencies": {
+    "ethers": "^6.13.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0"
+  }
+}
